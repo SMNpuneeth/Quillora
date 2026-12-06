@@ -1,0 +1,275 @@
+================================================================================
+QUILLORA — DJANGO ARCHITECTURE, IMPORTS, SYNTAX & THEORY GUIDE (learning.txt)
+================================================================================
+
+This file is your personal reference for everything used to build Quillora.
+It covers:
+  1. Django MVT Architecture & Request Flow
+  2. Every Import Used in This Project (What it is, Syntax, How We Use It)
+  3. Models & Database Relationships
+  4. Django ORM Queries & Aggregation
+  5. HTTP Methods (GET vs POST) & Post/Redirect/Get (PRG)
+  6. URL Routing & Path Converters
+  7. Django Templates (DTL) & Static Files
+  8. Security Basics (CSRF Protection & POST-only Deletes)
+  9. Common Django CLI Commands
+
+
+--------------------------------------------------------------------------------
+1. DJANGO MVT ARCHITECTURE & REQUEST FLOW
+--------------------------------------------------------------------------------
+Django uses the MVT (Model - View - Template) pattern:
+
+  - MODEL (notes/models.py)
+    Defines the shape of your database tables using Python classes.
+    Each class = 1 database table; each attribute = 1 column.
+
+  - VIEW (notes/views.py)
+    Python functions (Function-Based Views / FBVs) that receive an HTTP
+    request, talk to the database via Models, and return an HTTP response
+    (either rendering an HTML template or redirecting to another URL).
+
+  - TEMPLATE (templates/*.html)
+    HTML files mixed with Django Template Language (DTL) tags like
+    {{ variable }} and {% for ... %} to display dynamic data.
+
+HOW A REQUEST MOVES THROUGH QUILLORA:
+  1. Browser requests: GET http://127.0.0.1:8000/subjects/1/?question=3
+  2. mainfold/urls.py matches '' -> forwards to notes/urls.py.
+  3. notes/urls.py matches 'subjects/<int:subject_id>/' -> calls
+     views.subject_reader(request, subject_id=1).
+  4. views.py queries Subject(id=1) and its related Question rows from SQLite.
+  5. views.py packs {'subject': ..., 'questions': ..., 'selected_question': ...}
+     into a context dictionary and calls render(request, 'subject_reader.html', context).
+  6. Django compiles subject_reader.html (which inherits from base.html),
+     loads static/css/body.css, and sends the final HTML back to the browser.
+
+
+--------------------------------------------------------------------------------
+2. EVERY IMPORT USED IN THIS PROJECT (WHAT, WHY & SYNTAX)
+--------------------------------------------------------------------------------
+
+A) In notes/models.py:
+   -------------------
+   from django.db import models
+     - Purpose: Gives access to Django's ORM base class (models.Model) and all
+       column field types (CharField, TextField, ForeignKey, etc.).
+     - Key Syntax:
+         class Subject(models.Model):
+             name = models.CharField(max_length=100, unique=True)
+             description = models.TextField(blank=True, null=True)
+         class Question(models.Model):
+             subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name='questions')
+
+B) In notes/admin.py:
+   ------------------
+   from django.contrib import admin
+   from .models import Subject, Question
+     - Purpose: Registers your models with Django's built-in /admin/ dashboard
+       so you can inspect, add, edit, or delete rows visually.
+     - Syntax:
+         admin.site.register(Subject)
+         admin.site.register(Question)
+
+C) In notes/views.py:
+   ------------------
+   1. from django.contrib import messages
+      - Purpose: Django's flash-message framework. Stores one-time notifications
+        in the user's session across a redirect, then clears them once shown.
+      - Syntax:
+          messages.success(request, 'Subject added successfully.')
+          messages.error(request, 'Subject name is required.')
+      - In template (base.html):
+          {% if messages %}
+            {% for message in messages %}
+              {{ message }}
+            {% endfor %}
+          {% endif %}
+
+   2. from django.db.models import Count, Q
+      - Count: An aggregate/annotation function that counts related rows in SQL
+        instead of running a Python loop or extra queries per card.
+        Syntax:
+          Subject.objects.annotate(question_count=Count('questions'))
+        Result: Every Subject object in the queryset gets a `.question_count`
+        attribute automatically!
+      - Q: Lets you build complex SQL queries with OR (|), AND (&), and NOT (~).
+        Normally `.filter(a=1, b=2)` is AND only. With Q objects, we can do OR:
+        Syntax:
+          subjects.filter(
+              Q(name__icontains=search_query) |
+              Q(subtitle__icontains=search_query)
+          )
+
+   3. from django.shortcuts import redirect, render
+      - render(request, template_name, context=None, status=200):
+        Combines a template with a Python dictionary (`context`) and returns an
+        HttpResponse containing the rendered HTML.
+        Syntax:
+          return render(request, 'subjects_library.html', {'subjects': subjects})
+      - redirect(to, *args, **kwargs):
+        Returns an HTTP 302 redirect response telling the browser to go to a
+        different URL (usually by URL pattern name).
+        Syntax:
+          return redirect('subjects_library')
+          return redirect('subject_reader', subject_id=subject.id)
+
+   4. from django.urls import reverse
+      - Purpose: Converts a URL pattern's `name` (from urls.py) back into its
+        actual URL string. Useful when you need to append query parameters
+        like `?question=5` before redirecting.
+      - Syntax:
+          reader_url = reverse('subject_reader', kwargs={'subject_id': subject.id})
+          return redirect(f'{reader_url}?question={new_question.id}')
+
+   5. from .models import Question, Subject
+      - Purpose: Relative import (`.` means current app `notes`) bringing your
+        database models into views.py.
+
+D) In notes/urls.py & mainfold/urls.py:
+   -------------------------------------
+   1. from django.urls import path, include
+      - path(route, view, name=...): Maps a URL string pattern to a view function.
+      - include('notes.urls'): Plugs an app's urls.py into the project's root
+        urls.py so each app stays modular.
+   2. from django.conf import settings
+      from django.conf.urls.static import static
+      - Purpose: Serves uploaded media files (`MEDIA_URL` / `MEDIA_ROOT`) during
+        local development (`DEBUG = True`).
+
+
+--------------------------------------------------------------------------------
+3. MODELS & DATABASE RELATIONSHIPS
+--------------------------------------------------------------------------------
+1. `blank=True` vs `null=True`:
+   - `blank=True` is for VALIDATION (forms/admin allow empty values).
+   - `null=True` is for the DATABASE (SQL column allows NULL).
+   - For optional text fields (`subtitle`, `description`, `code_example`), we
+     pass `value or None` when saving so empty strings become clean `NULL`s.
+
+2. `ForeignKey` & `related_name='questions'`:
+   - `Question.subject` creates a Many-to-One link: Many Questions -> 1 Subject.
+   - `on_delete=models.CASCADE`: If a Subject is deleted, all of its Questions
+     are automatically deleted too.
+   - `related_name='questions'` lets us go in reverse from a Subject to its
+     Questions:
+       subject.questions.all()
+       subject.questions.order_by('id').first()
+   - And in `Count('questions')`, `'questions'` is that exact `related_name`!
+
+3. `__str__(self)`:
+   - Controls how an object is displayed in Django Admin and debugging output.
+
+
+--------------------------------------------------------------------------------
+4. DJANGO ORM QUERIES CHEAT SHEET (USED IN QUILLORA)
+--------------------------------------------------------------------------------
+- Fetch all rows sorted by name:
+    Subject.objects.all().order_by('name')
+
+- Fetch one row (with error handling):
+    try:
+        subject = Subject.objects.get(id=subject_id)
+    except Subject.DoesNotExist:
+        ...
+
+- Case-insensitive search (`icontains`) & exact match (`iexact`):
+    Subject.objects.filter(name__icontains='py')   # matches Python, PyTorch
+    Subject.objects.filter(name__iexact='python')  # matches Python, python
+
+- Exclude current record when checking duplicates on update:
+    Subject.objects.filter(name__iexact=name).exclude(id=subject.id).exists()
+
+- Count rows in SQL:
+    Subject.objects.count()
+    Question.objects.count()
+
+- Create, Update, Delete:
+    obj = Subject.objects.create(name='Python', subtitle='Core')
+    obj.subtitle = 'Core & OOP'; obj.save()
+    obj.delete()
+
+
+--------------------------------------------------------------------------------
+5. HTTP METHODS (GET vs POST) & POST/REDIRECT/GET
+--------------------------------------------------------------------------------
+- GET (`request.GET`):
+  * Used to read/search/filter data without changing the database.
+  * Parameters appear in the URL: `/?q=django` or `/subjects/1/?question=4`.
+  * Read in view with: `request.GET.get('q', '')`.
+
+- POST (`request.POST`):
+  * Used to create, update, or delete data in the database.
+  * Parameters are sent in the HTTP request body (not visible in URL).
+  * Read in view with: `request.POST.get('name', '').strip()`.
+
+- Why Redirect After POST? (PRG Pattern):
+  If a view returned `render(...)` directly after a `POST`, pressing F5/Refresh
+  in the browser would re-submit the form and create duplicate records.
+  Returning `redirect(...)` sends the browser to a fresh `GET` URL instead.
+
+
+--------------------------------------------------------------------------------
+6. URL ROUTING & PATH CONVERTERS
+--------------------------------------------------------------------------------
+In notes/urls.py:
+  path('subjects/<int:subject_id>/questions/<int:question_id>/update/',
+       views.update_question,
+       name='update_question')
+
+- `<int:subject_id>`: Path converter that matches only integers and passes the
+  value as the `subject_id` argument to the view function.
+- `name='update_question'`: Named URL so templates never hardcode paths. Instead:
+    In HTML:   {% url 'update_question' subject.id selected_question.id %}
+    In Python: reverse('subject_reader', kwargs={'subject_id': subject.id})
+
+
+--------------------------------------------------------------------------------
+7. DJANGO TEMPLATES (DTL) & STATIC FILES
+--------------------------------------------------------------------------------
+- Template Inheritance:
+  base.html defines `{% block content %}{% endblock %}`.
+  subjects_library.html and subject_reader.html start with:
+    {% extends "base.html" %}
+  and override only the blocks they need (`title`, `header`, `content`,
+  `footer_right`, `modals`, `scripts`).
+
+- Common DTL Tags & Filters Used:
+  {% load static %}                        -> Enables {% static '...' %}
+  {% static 'css/body.css' %}              -> Resolves to /static/css/body.css
+  {% url 'subjects_library' %}             -> Resolves to /
+  {% csrf_token %}                         -> Inserts hidden CSRF token in forms
+  {% for q in questions %} ... {% empty %} -> Loops, with fallback if empty
+  {{ q.question }}                         -> Prints variable (auto-escaped)
+  {{ selected_question.answer|linebreaksbr }} -> Converts newlines to <br>
+  {{ count|pluralize }}                    -> Outputs 's' when count != 1
+  {{ forloop.counter|stringformat:"02d" }} -> Formats 1 as 01, 2 as 02, etc.
+
+
+--------------------------------------------------------------------------------
+8. SECURITY BASICS IN QUILLORA
+--------------------------------------------------------------------------------
+- CSRF Protection (`{% csrf_token %}`):
+  Every `<form method="post">` must include `{% csrf_token %}`. Django's
+  CsrfViewMiddleware rejects POST requests without a valid token (403 Forbidden)
+  to protect against Cross-Site Request Forgery.
+
+- POST-Only Deletes:
+  `delete_subject` and `delete_question` check `if request.method == 'POST':`
+  before calling `.delete()`. Never delete database rows on a GET request.
+
+- Ownership Check on Nested Resources:
+  `Question.objects.get(id=question_id, subject=subject)` ensures a user
+  cannot update or delete a question from a different subject by changing IDs
+  in the URL.
+
+
+--------------------------------------------------------------------------------
+9. ESSENTIAL DJANGO CLI COMMANDS
+--------------------------------------------------------------------------------
+  python manage.py check            # Check project for config/URL/model errors
+  python manage.py makemigrations   # Create migration files after editing models
+  python manage.py migrate          # Apply migrations to db.sqlite3
+  python manage.py createsuperuser  # Create an admin login for /admin/
+  python manage.py runserver        # Start local dev server at 127.0.0.1:8000
+================================================================================

@@ -1,0 +1,15 @@
+# Normalize line endings
+* text=auto
+
+# Documentation files (excluded from GitHub language stats)
+README.md linguist-documentation
+learning.txt linguist-documentation
+
+# Google Stitch-generated page templates (excluded so Python remains primary)
+templates/subjects_library.html linguist-generated
+templates/subject_reader.html linguist-generated
+
+# Ensure Python, base HTML, and CSS are counted
+*.py linguist-detectable=true
+templates/base.html linguist-detectable=true
+static/css/*.css linguist-detectable=true
