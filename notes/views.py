@@ -1,7 +1,5 @@
 from django.contrib import messages
-from django.db.models import Count, Q
 from django.shortcuts import redirect, render
-from django.urls import reverse
 
 from .models import Question, Subject
 
@@ -9,19 +7,22 @@ from .models import Question, Subject
 def subjects_library(request):
     search_query = (request.GET.get('q') or request.GET.get('search') or '').strip()
 
-    subjects = Subject.objects.annotate(question_count=Count('questions')).order_by('name')
-
     if search_query:
-        subjects = subjects.filter(
-            Q(name__icontains=search_query)
-            | Q(subtitle__icontains=search_query)
-            | Q(description__icontains=search_query)
-        )
+        subjects = (
+            Subject.objects.filter(name__icontains=search_query)
+            | Subject.objects.filter(subtitle__icontains=search_query)
+            | Subject.objects.filter(description__icontains=search_query)
+        ).distinct().order_by('name')
+    else:
+        subjects = Subject.objects.all().order_by('name')
+
+    for subject in subjects:
+        subject.question_count = subject.questions.count()
 
     subject_count = Subject.objects.count()
     total_questions = Question.objects.count()
 
-    if not subjects.exists():
+    if not subjects:
         if search_query:
             messages.error(request, f'No subjects matched "{search_query}".')
         else:
@@ -118,15 +119,16 @@ def subject_reader(request, subject_id):
             'search_query': '',
         }, status=404)
 
-    questions = subject.questions.all().order_by('id')
     search_query = (request.GET.get('q') or request.GET.get('search') or '').strip()
 
     if search_query:
-        questions = questions.filter(
-            Q(question__icontains=search_query)
-            | Q(category__icontains=search_query)
-            | Q(answer__icontains=search_query)
-        )
+        questions = (
+            subject.questions.filter(question__icontains=search_query)
+            | subject.questions.filter(category__icontains=search_query)
+            | subject.questions.filter(answer__icontains=search_query)
+        ).distinct().order_by('id')
+    else:
+        questions = subject.questions.all().order_by('id')
 
     selected_id = request.GET.get('question')
     selected_question = None
@@ -181,8 +183,7 @@ def add_question(request, subject_id):
             code_language=code_language or None,
         )
         messages.success(request, 'Question added successfully.')
-        reader_url = reverse('subject_reader', kwargs={'subject_id': subject.id})
-        return redirect(f'{reader_url}?question={new_question.id}')
+        return redirect(f'/subjects/{subject.id}/?question={new_question.id}')
 
     return redirect('subject_reader', subject_id=subject.id)
 
@@ -204,8 +205,7 @@ def update_question(request, subject_id, question_id):
 
         if not category or not question_text or not answer:
             messages.error(request, 'Category, question, and answer are required.')
-            reader_url = reverse('subject_reader', kwargs={'subject_id': subject.id})
-            return redirect(f'{reader_url}?question={question_obj.id}')
+            return redirect(f'/subjects/{subject.id}/?question={question_obj.id}')
 
         question_obj.category = category
         question_obj.question = question_text
@@ -215,8 +215,7 @@ def update_question(request, subject_id, question_id):
         question_obj.save()
 
         messages.success(request, 'Question updated successfully.')
-        reader_url = reverse('subject_reader', kwargs={'subject_id': subject.id})
-        return redirect(f'{reader_url}?question={question_obj.id}')
+        return redirect(f'/subjects/{subject.id}/?question={question_obj.id}')
 
     return redirect('subject_reader', subject_id=subject.id)
 
@@ -236,13 +235,12 @@ def delete_question(request, subject_id, question_id):
         question_obj.delete()
         messages.success(request, 'Question deleted successfully.')
 
-        reader_url = reverse('subject_reader', kwargs={'subject_id': subject.id})
         if selected_id and not was_selected:
-            return redirect(f'{reader_url}?question={selected_id}')
+            return redirect(f'/subjects/{subject.id}/?question={selected_id}')
 
         next_question = subject.questions.order_by('id').first()
         if next_question:
-            return redirect(f'{reader_url}?question={next_question.id}')
+            return redirect(f'/subjects/{subject.id}/?question={next_question.id}')
         return redirect('subject_reader', subject_id=subject.id)
 
     messages.error(request, 'Invalid request method for deleting a question.')
