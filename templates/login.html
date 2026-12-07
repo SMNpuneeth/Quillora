@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Quillora — Sign In{% endblock %}
+
+{% block header %}
+<div class="topbar-left">
+  <a href="{% url 'login' %}" class="brand-link">
+    <span class="brand-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+        <path d="M8 7h8"/>
+        <path d="M8 11h6"/>
+      </svg>
+    </span>
+    <span class="brand-text">
+      <span class="brand-title">Quillora</span>
+      <span class="brand-subtitle">Django Study Book</span>
+    </span>
+  </a>
+</div>
+
+<div class="topbar-actions">
+  <button type="button" class="btn btn-icon" data-theme-toggle aria-label="Toggle theme" title="Toggle theme">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2"/><path d="M12 20v2"/>
+      <path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+      <path d="M2 12h2"/><path d="M20 12h2"/>
+      <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+    </svg>
+  </button>
+  <a href="{% url 'register' %}" class="btn btn-primary">Register</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-tabs">
+      <a href="{% url 'login' %}" class="auth-tab is-active">Sign In</a>
+      <a href="{% url 'register' %}" class="auth-tab">Register</a>
+    </div>
+
+    <h1 class="auth-title">Welcome Back</h1>
+    <p class="auth-subtitle">Sign in to open your Quillora subject library.</p>
+
+    <form method="post" action="{% url 'login' %}">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label" for="loginUsername">Username</label>
+        <input class="form-control" id="loginUsername" name="username" type="text" placeholder="Enter your username" required autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="loginPassword">Password</label>
+        <input class="form-control" id="loginPassword" name="password" type="password" placeholder="Enter your password" required autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-primary auth-submit">Sign In</button>
+    </form>
+
+    <p class="auth-footer-note">
+      New to Quillora? <a href="{% url 'register' %}">Create an account</a>
+    </p>
+  </div>
+</section>
+{% endblock %}
+
+{% block footer_right %}
+  <a href="{% url 'register' %}" class="footer-accent-link">Create Account</a>
+  <span>Clotted Cream &amp; Spruce Velvet</span>
+{% endblock %}

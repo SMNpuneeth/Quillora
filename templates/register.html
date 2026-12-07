@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}Quillora — Register{% endblock %}
+
+{% block header %}
+<div class="topbar-left">
+  <a href="{% url 'login' %}" class="brand-link">
+    <span class="brand-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+        <path d="M8 7h8"/>
+        <path d="M8 11h6"/>
+      </svg>
+    </span>
+    <span class="brand-text">
+      <span class="brand-title">Quillora</span>
+      <span class="brand-subtitle">Django Study Book</span>
+    </span>
+  </a>
+</div>
+
+<div class="topbar-actions">
+  <button type="button" class="btn btn-icon" data-theme-toggle aria-label="Toggle theme" title="Toggle theme">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="4"/>
+      <path d="M12 2v2"/><path d="M12 20v2"/>
+      <path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/>
+      <path d="M2 12h2"/><path d="M20 12h2"/>
+      <path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>
+    </svg>
+  </button>
+  <a href="{% url 'login' %}" class="btn btn-secondary">Sign In</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-tabs">
+      <a href="{% url 'login' %}" class="auth-tab">Sign In</a>
+      <a href="{% url 'register' %}" class="auth-tab is-active">Register</a>
+    </div>
+
+    <h1 class="auth-title">Create Account</h1>
+    <p class="auth-subtitle">Start organizing your Q&amp;A notes in Quillora.</p>
+
+    <form method="post" action="{% url 'register' %}">
+      {% csrf_token %}
+      <div class="form-group">
+        <label class="form-label" for="regUsername">Username</label>
+        <input class="form-control" id="regUsername" name="username" type="text" placeholder="Choose a username" required autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="regEmail">Email</label>
+        <input class="form-control" id="regEmail" name="email" type="email" placeholder="you@example.com" required autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="regPassword">Password</label>
+        <input class="form-control" id="regPassword" name="password" type="password" placeholder="Create a password" required autocomplete="new-password">
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="regConfirmPassword">Confirm Password</label>
+        <input class="form-control" id="regConfirmPassword" name="c_password" type="password" placeholder="Re-enter your password" required autocomplete="new-password">
+      </div>
+      <button type="submit" class="btn btn-primary auth-submit">Create Account</button>
+    </form>
+
+    <p class="auth-footer-note">
+      Already have an account? <a href="{% url 'login' %}">Sign In</a>
+    </p>
+  </div>
+</section>
+{% endblock %}
+
+{% block footer_right %}
+  <a href="{% url 'login' %}" class="footer-accent-link">Sign In</a>
+  <span>Clotted Cream &amp; Spruce Velvet</span>
+{% endblock %}

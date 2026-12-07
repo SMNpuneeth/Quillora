@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Quillora — Signed Out{% endblock %}
+
+{% block header %}
+<div class="topbar-left">
+  <a href="{% url 'login' %}" class="brand-link">
+    <span class="brand-icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>
+        <path d="M8 7h8"/>
+        <path d="M8 11h6"/>
+      </svg>
+    </span>
+    <span class="brand-text">
+      <span class="brand-title">Quillora</span>
+      <span class="brand-subtitle">Django Study Book</span>
+    </span>
+  </a>
+</div>
+
+<div class="topbar-actions">
+  <a href="{% url 'login' %}" class="btn btn-primary">Sign In</a>
+</div>
+{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-card">
+    <h1 class="auth-title">Signed Out</h1>
+    <p class="auth-subtitle">You have been logged out of your Quillora session.</p>
+    <a href="{% url 'login' %}" class="btn btn-primary auth-submit">Sign In Again</a>
+    <p class="auth-footer-note">
+      Need another account? <a href="{% url 'register' %}">Register here</a>
+    </p>
+  </div>
+</section>
+{% endblock %}
+
+{% block footer_right %}
+  <a href="{% url 'login' %}" class="footer-accent-link">Sign In</a>
+  <span>Clotted Cream &amp; Spruce Velvet</span>
+{% endblock %}

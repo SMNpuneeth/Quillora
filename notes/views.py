@@ -1,7 +1,8 @@
 from django.contrib import messages
 from django.shortcuts import redirect, render
-
+from django.contrib.auth.models import User
 from .models import Question, Subject
+from django.contrib.auth import authenticate, login, logout
 
 
 def subjects_library(request):
@@ -245,3 +246,35 @@ def delete_question(request, subject_id, question_id):
 
     messages.error(request, 'Invalid request method for deleting a question.')
     return redirect('subject_reader', subject_id=subject.id)
+
+def register(requests):
+    if requests.method == 'POST':
+        username = requests.POST.get('username', '').strip()
+        email = requests.POST.get('email', '').strip()
+        password = requests.POST.get('password', '').strip()
+        c_password = requests.POST.get('c_password', '').strip()
+        if password==c_password:
+            user = User.objects.create_user(username=username, email=email, password=password)
+            user.save()
+            messages.success(requests, 'User registered successfully.')
+        return redirect('login')
+    return render(requests, 'register.html')    
+
+def login_user(requests):
+    if requests.method == 'POST':
+        username = requests.POST.get('username', '').strip()
+        password = requests.POST.get('password', '').strip()
+        user = authenticate(requests, username=username, password=password)
+        if user is not None:
+            login(requests, user)
+            messages.success(requests, 'User logged in successfully.')
+            return redirect('subjects_library')
+        else:
+            messages.error(requests, 'Invalid username or password.')
+        return redirect('login')
+    return render(requests, 'login.html')
+
+def logout_user(requests):
+    logout(requests)
+    messages.success(requests, 'User logged out successfully.')
+    return redirect('login')
